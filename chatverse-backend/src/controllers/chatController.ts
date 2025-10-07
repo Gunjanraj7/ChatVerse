@@ -89,6 +89,8 @@ Rules:
     ];
 
     let text: string;
+    let source: 'gemini' | 'fallback' = 'gemini';
+    let geminiError: string | undefined;
     try {
       const model = genAI.getGenerativeModel({
         model: 'gemini-1.5-flash',
@@ -103,6 +105,11 @@ Rules:
       const aiResponse = await model.generateContent({ contents });
       text = aiResponse.response.text();
     } catch (genErr: any) {
+      source = 'fallback';
+      // In development, surface the Gemini error to help diagnose key/config issues
+      if (env.nodeEnv !== 'production') {
+        geminiError = (genErr?.message ?? String(genErr)).slice(0, 500);
+      }
       // Persona-based graceful fallback if Gemini fails
       const lower = message.trim().toLowerCase();
       const opener = (() => {
@@ -129,6 +136,9 @@ Rules:
     res.json({
       conversationId: conversation.id,
       reply: text,
+      source,
+      // Only present in non-production to aid debugging when Gemini fails
+      geminiError,
       messages: conversation.messages,
     });
   } catch (err: any) {
